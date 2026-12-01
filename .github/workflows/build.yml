@@ -1,0 +1,50 @@
+name: Build APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Kodu al
+        uses: actions/checkout@v4
+
+      - name: Java 17 kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Gradle kur
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.10.2
+
+      - name: Zip dosyasini ac
+        run: |
+          mkdir -p proje
+          unzip -o -q "Ticarion-Control-Android-Project.zip" -d proje || true
+          find . -maxdepth 2 -name "*.zip" -not -path "./.git/*" -exec unzip -o -q {} -d proje \; || true
+
+      - name: Proje klasorunu bul
+        id: find
+        run: |
+          f=$(find . -name settings.gradle.kts -not -path "./.git/*" | head -n 1)
+          if [ -z "$f" ]; then
+            echo "settings.gradle.kts bulunamadi. Depodaki dosyalar:"
+            find . -not -path "./.git/*" -type f | head -n 80
+            exit 1
+          fi
+          echo "dir=$(dirname "$f")" >> "$GITHUB_OUTPUT"
+
+      - name: APK derle
+        working-directory: ${{ steps.find.outputs.dir }}
+        run: gradle assembleDebug --stacktrace
+
+      - name: APK yukle
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ticarion-Control-APK
+          path: "**/build/outputs/apk/debug/*.apk"
